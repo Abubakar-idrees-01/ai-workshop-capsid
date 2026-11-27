@@ -7,6 +7,14 @@ __pycache__/
 *.pyc
 .ipynb_checkpoints/
 
+# Card reader: student data, dataset and generated files stay local
+*.xlsx
+workshop/data/
+workshop/predictions/
+workshop/runs/
+runs/
+yolo11n.pt
+
 # Node
 node_modules/
 
