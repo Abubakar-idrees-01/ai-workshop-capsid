@@ -5,176 +5,443 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>IUB Card Reader</title>
   <style>
-    :root { --ink: #1e2926; --muted: #6b7a74; --green: #245c49; --green-soft: #e6f0e9; --line: #dce4df; --bg: #f3f6f3; --red: #a63c34; }
+    :root {
+      --ink: #17221e; --ink-2: #3c4a44; --muted: #6b7a74; --faint: #9aa8a1;
+      --green: #1f5a46; --green-2: #2f7a5f; --green-soft: #e8f2ec; --green-line: #b9d6c5;
+      --amber: #8a5a00; --amber-soft: #fdf3dc; --red: #a1362d; --red-soft: #fbe9e6;
+      --line: #dfe6e2; --line-2: #eef2f0; --bg: #f4f7f5; --card: #fff;
+      --radius: 10px; --shadow: 0 1px 2px #10201a0d, 0 4px 16px #10201a0a;
+    }
     * { box-sizing: border-box; }
-    body { margin: 0; color: var(--ink); background: var(--bg); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif; }
-    header { background: white; border-bottom: 1px solid var(--line); }
-    .wrap { max-width: 1400px; margin: auto; padding: 0 32px; }
-    header .wrap { height: 64px; display: flex; align-items: center; justify-content: space-between; }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; }
-    .mark { width: 32px; height: 32px; border-radius: 6px; background: var(--green); display: grid; place-items: center; }
+    html { -webkit-text-size-adjust: 100%; }
+    body { margin: 0; color: var(--ink); background: var(--bg); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, "Noto Sans", sans-serif; }
+    button, input { font: inherit; color: inherit; }
+    .num { font-variant-numeric: tabular-nums; }
+    .mono { font-family: ui-monospace, "SF Mono", "Cascadia Mono", "Ubuntu Mono", Menlo, monospace; font-size: 12.5px; letter-spacing: .01em; }
     .muted { color: var(--muted); }
-    main { padding: 32px 0 48px; }
-    h1 { font-size: 26px; margin: 0 0 4px; }
-    .top { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 24px; flex-wrap: wrap; }
-    .btn { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 6px; border: 1px solid #cbd8d0; background: white; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+    /* header */
+    header { background: var(--green); color: white; }
+    .wrap { max-width: 1440px; margin: 0 auto; padding: 0 32px; }
+    header .wrap { height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 16px; letter-spacing: .01em; }
+    .brand small { display: block; font-weight: 500; font-size: 12px; opacity: .75; letter-spacing: 0; }
+    .mark { width: 34px; height: 34px; border-radius: 8px; background: #ffffff1f; display: grid; place-items: center; }
+    .local { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; padding: 5px 11px; border-radius: 999px; background: #ffffff1a; }
+    .local i { width: 7px; height: 7px; border-radius: 50%; background: #8fe0b3; box-shadow: 0 0 0 3px #8fe0b333; }
+
+    main { padding: 28px 0 56px; }
+    .title-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap; margin-bottom: 20px; }
+    h1 { font-size: 24px; line-height: 1.2; margin: 0 0 4px; letter-spacing: -.01em; }
+
+    /* buttons */
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); font-weight: 600; cursor: pointer; text-decoration: none; color: var(--ink); white-space: nowrap; transition: background .15s, border-color .15s, box-shadow .15s; }
+    .btn:hover { border-color: #c5d2cb; background: #fafcfb; }
     .btn.primary { background: var(--green); border-color: var(--green); color: white; }
-    .btn:disabled, .btn[aria-disabled="true"] { opacity: .45; cursor: not-allowed; pointer-events: none; }
-    .panel { background: white; border: 1px solid var(--line); border-radius: 8px; }
-    .drop { margin-bottom: 24px; padding: 28px; border: 1.5px dashed #aec3b6; border-radius: 8px; background: #f8faf8; display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; transition: background .15s, border-color .15s; }
-    .drop.dragging { background: var(--green-soft); border-color: var(--green); }
-    .drop strong { font-size: 15px; }
-    #files { position: absolute; width: 1px; height: 1px; opacity: 0; }
-    .progress { margin-top: 12px; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
-    .progress > div { height: 100%; width: 0; background: var(--green); transition: width .2s; }
-    #status { margin: 8px 0 0; min-height: 20px; }
-    #errors { margin: 6px 0 0; padding: 0; list-style: none; color: var(--red); font-size: 13px; }
-    .table-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--line); }
-    .table-head h2 { font-size: 16px; margin: 0; }
-    .scroll { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { padding: 10px 14px; text-align: left; border-bottom: 1px solid #edf1ee; white-space: nowrap; vertical-align: middle; }
-    th { position: sticky; top: 0; background: #f8faf8; color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
-    tbody tr:hover { background: #f8faf8; }
-    td.qr { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
-    td.blank { color: #b4c0ba; }
-    tr.new { animation: flash 1.2s ease-out; }
+    .btn.primary:hover { background: var(--green-2); border-color: var(--green-2); }
+    .btn:focus-visible, .search input:focus-visible, .drop:focus-within { outline: 2px solid var(--green-2); outline-offset: 2px; }
+    .btn[aria-disabled="true"] { opacity: .45; pointer-events: none; }
+    .btn svg { flex: none; }
+
+    /* stats */
+    .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .stat { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+    .stat b { display: block; font-size: 24px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+    .stat span { font-size: 12.5px; color: var(--muted); }
+    .stat.ok b { color: var(--green); } .stat.bad b { color: var(--red); } .stat.warn b { color: var(--amber); }
+
+    /* upload */
+    .upload { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; margin-bottom: 20px; }
+    .drop { display: flex; align-items: center; gap: 18px; padding: 22px 22px; border: 1.5px dashed var(--green-line); border-radius: 8px; background: #f8fbf9; cursor: pointer; transition: background .15s, border-color .15s; }
+    .drop:hover { background: var(--green-soft); }
+    .drop.dragging { background: var(--green-soft); border-color: var(--green-2); border-style: solid; }
+    .drop.busy { cursor: progress; opacity: .7; }
+    .drop-icon { flex: none; width: 46px; height: 46px; border-radius: 10px; background: var(--green-soft); color: var(--green); display: grid; place-items: center; }
+    .drop-text { flex: 1; min-width: 0; }
+    .drop-text strong { display: block; font-size: 15px; }
+    .drop-text span { font-size: 13px; color: var(--muted); }
+    #files { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+    .batch { margin-top: 14px; }
+    .batch[hidden] { display: none; }
+    .batch-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 13px; margin-bottom: 8px; }
+    .batch-head strong { font-weight: 600; }
+    .bar { height: 6px; background: var(--line-2); border-radius: 3px; overflow: hidden; }
+    .bar > div { height: 100%; width: 0; background: var(--green-2); border-radius: 3px; transition: width .25s ease; }
+    .queue { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; max-height: 172px; overflow-y: auto; }
+    .queue li { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 10px; border-radius: 6px; background: #f7f9f8; font-size: 12.5px; }
+    .queue .fname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .queue .st { flex: none; font-size: 11.5px; font-weight: 600; color: var(--faint); }
+    .queue li.reading { background: var(--green-soft); } .queue li.reading .st { color: var(--green); }
+    .queue li.done .st { color: var(--green); }
+    .queue li.failed { background: var(--red-soft); } .queue li.failed .st { color: var(--red); }
+    .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+    .reading .dot { background: var(--green-2); animation: pulse 1s ease-in-out infinite; }
+    .done .dot { background: var(--green-2); } .failed .dot { background: var(--red); }
+    @keyframes pulse { 50% { opacity: .3; } }
+
+    /* table panel */
+    .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+    .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+    .toolbar h2 { margin: 0; font-size: 15px; display: flex; align-items: baseline; gap: 8px; }
+    .toolbar h2 .count { font-weight: 500; font-size: 13px; color: var(--muted); }
+    .tools { display: flex; gap: 8px; align-items: center; }
+    .search { position: relative; }
+    .search svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--faint); pointer-events: none; }
+    .search input { width: 260px; min-height: 40px; padding: 0 12px 0 34px; border: 1px solid var(--line); border-radius: 8px; background: #fafcfb; }
+    .search input::placeholder { color: var(--faint); }
+
+    .scroll { overflow: auto; max-height: calc(100vh - 160px); }
+    table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13.5px; }
+    th { position: sticky; top: 0; z-index: 1; background: #f8faf9; color: var(--muted); font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+    td { padding: 10px 14px; border-bottom: 1px solid var(--line-2); vertical-align: middle; white-space: nowrap; }
+    tbody tr { cursor: pointer; transition: background .12s; }
+    tbody tr:hover { background: #f6faf7; }
+    tbody tr:focus-visible { outline: 2px solid var(--green-2); outline-offset: -2px; }
+    tbody tr:last-child td { border-bottom: 0; }
+    tr.new { animation: flash 1.6s ease-out; }
     @keyframes flash { from { background: var(--green-soft); } to { background: transparent; } }
-    .thumb { width: 72px; height: 46px; object-fit: cover; border-radius: 4px; border: 1px solid var(--line); cursor: zoom-in; display: block; }
-    .empty { padding: 48px 20px; text-align: center; }
-    dialog { border: 0; border-radius: 8px; padding: 0; max-width: min(92vw, 1100px); }
-    dialog img { display: block; max-width: 100%; max-height: 85vh; }
-    dialog::backdrop { background: #0009; }
-    footer { margin-top: 16px; font-size: 12px; }
+    .thumb { display: block; width: 64px; height: 42px; border-radius: 5px; object-fit: cover; border: 1px solid var(--line); background: var(--line-2); }
+    .thumb.placeholder { display: grid; place-items: center; color: var(--faint); }
+    .who strong { display: block; font-weight: 600; }
+    .who span { font-size: 12px; color: var(--muted); }
+    .blank { color: var(--faint); }
+    .tag { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; line-height: 1.6; white-space: nowrap; }
+    .tag.ok { background: var(--green-soft); color: var(--green); }
+    .tag.bad { background: var(--red-soft); color: var(--red); }
+    .tag.warn { background: var(--amber-soft); color: var(--amber); }
+    .tag.none { background: var(--line-2); color: var(--muted); }
+    .cell-stack { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
+    .empty { padding: 56px 20px; text-align: center; }
+    .empty svg { color: var(--green-line); }
+    .empty strong { display: block; font-size: 15px; margin: 10px 0 4px; }
+    .empty[hidden], .no-match[hidden] { display: none; }
+    .no-match { padding: 28px; text-align: center; }
+
+    footer { margin-top: 14px; font-size: 12px; color: var(--muted); display: flex; gap: 8px; align-items: flex-start; }
+
+    /* detail dialog */
+    dialog { width: min(960px, 94vw); border: 0; border-radius: 14px; padding: 0; box-shadow: 0 24px 64px #0a14104d; color: var(--ink); }
+    dialog::backdrop { background: #0d1a1499; }
+    .dlg { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(260px, 1fr); }
+    .dlg-img { background: #10201a; display: grid; place-items: center; min-height: 260px; }
+    .dlg-img img { display: block; width: 100%; height: auto; max-height: 78vh; object-fit: contain; }
+    .dlg-img .none { color: #ffffff80; font-size: 13px; padding: 24px; text-align: center; }
+    .dlg-body { padding: 20px 22px; }
+    .dlg-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 10px; }
+    .dlg-top h3 { margin: 0; font-size: 18px; line-height: 1.25; }
+    .x { flex: none; width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--line); background: white; display: grid; place-items: center; cursor: pointer; }
+    .x:hover { background: var(--bg); }
+    dl { margin: 0; }
+    dl div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line-2); font-size: 13.5px; }
+    dl div:last-child { border-bottom: 0; }
+    dt { color: var(--muted); }
+    dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+
+    /* responsive: table becomes stacked cards */
+    @media (max-width: 1000px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 760px) {
+      .wrap { padding: 0 16px; }
+      .local { display: none; }
+      .drop { flex-wrap: wrap; } .drop .btn { width: 100%; }
+      .tools { width: 100%; } .search { flex: 1; } .search input { width: 100%; }
+      .scroll { max-height: none; }
+      thead { display: none; }
+      table, tbody, tr, td { display: block; }
+      tbody tr { padding: 12px 16px; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 64px minmax(0, 1fr); column-gap: 12px; }
+      td { border: 0; padding: 3px 0; white-space: normal; display: flex; justify-content: space-between; gap: 12px; grid-column: 2; }
+      td::before { content: attr(data-label); color: var(--muted); font-size: 12px; }
+      td.c-thumb { grid-column: 1; grid-row: 1 / span 3; padding: 0; } td.c-thumb::before, td.c-who::before { content: none; }
+      td.c-added { display: none; }
+      tbody tr[hidden] { display: none; }
+      .dlg { grid-template-columns: 1fr; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
   </style>
 </head>
 <body>
   <header><div class="wrap">
-    <div class="brand"><span class="mark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M14 10h4M14 14h4M6 16h6"/></svg></span>IUB Card Reader</div>
-    <span class="muted">Runs locally on this computer</span>
+    <div class="brand">
+      <span class="mark" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M14 10h4M14 14h4M6 16h6"/></svg></span>
+      <div>IUB Card Reader<small>Student records</small></div>
+    </div>
+    <span class="local"><i></i>Runs on this computer only</span>
   </div></header>
 
   <main class="wrap">
-    <div class="top">
-      <div><h1>Student cards</h1><div class="muted">Upload card photos. Details are read and added to the table and the Excel sheet.</div></div>
-      <a class="btn" id="download" href="/api/workbook" aria-disabled="true">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 21h16"/></svg>
-        Download Excel</a>
-    </div>
-
-    <label class="drop" id="drop" for="files">
+    <div class="title-row">
       <div>
-        <strong>Drop card images here</strong>
-        <div class="muted">or choose files. You can select many at once. JPG, PNG or WebP, up to 16 MB each.</div>
+        <h1>Student cards</h1>
+        <div class="muted">Upload card photos. Each card is read, added to the table and saved to the Excel sheet.</div>
       </div>
-      <span class="btn primary" id="choose">Choose images</span>
-      <input id="files" type="file" accept=".jpg,.jpeg,.png,.webp" multiple>
-    </label>
-    <div id="progress-box" hidden>
-      <div class="progress"><div id="bar"></div></div>
+      <a class="btn primary" id="download" href="/api/workbook" aria-disabled="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 21h16"/></svg>
+        Download Excel
+      </a>
     </div>
-    <p id="status" class="muted" aria-live="polite"></p>
-    <ul id="errors"></ul>
 
-    <section class="panel">
-      <div class="table-head"><h2>Extracted data</h2><span class="muted" id="count">0 cards</span></div>
-      <div class="scroll">
-        <table>
-          <thead><tr><th>Card</th><th>Name</th><th>Student ID</th><th>Department</th><th>Semester</th><th>Session</th><th>Expiry</th><th>QR code</th><th>Image file</th><th>Processed at</th></tr></thead>
-          <tbody id="rows"></tbody>
-        </table>
-        <div class="empty muted" id="empty">No cards yet. Upload some images to get started.</div>
+    <section class="stats" aria-label="Summary">
+      <div class="stat"><b id="s-total">0</b><span>Cards saved</span></div>
+      <div class="stat ok"><b id="s-valid">0</b><span>Valid cards</span></div>
+      <div class="stat bad"><b id="s-expired">0</b><span>Expired cards</span></div>
+      <div class="stat warn"><b id="s-dupes">0</b><span>Duplicate student IDs</span></div>
+    </section>
+
+    <section class="upload" aria-label="Upload cards">
+      <label class="drop" id="drop" for="files">
+        <span class="drop-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></span>
+        <span class="drop-text">
+          <strong>Drop card images here, or choose files</strong>
+          <span>Select as many as you like. JPG, PNG or WebP, up to 16 MB each.</span>
+        </span>
+        <span class="btn primary">Choose images</span>
+        <input id="files" type="file" accept=".jpg,.jpeg,.png,.webp" multiple>
+      </label>
+
+      <div class="batch" id="batch" hidden>
+        <div class="batch-head"><strong id="batch-title" aria-live="polite"></strong><span class="muted num" id="batch-meta"></span></div>
+        <div class="bar" role="progressbar" aria-label="Batch progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="bar-wrap"><div id="bar"></div></div>
+        <ul class="queue" id="queue"></ul>
       </div>
     </section>
-    <footer class="muted">OCR can make mistakes. Check the table before relying on it. The Excel file contains student data: keep it private.</footer>
+
+    <section class="panel" aria-labelledby="table-title">
+      <div class="toolbar">
+        <h2 id="table-title">Extracted data <span class="count num" id="count">0 cards</span></h2>
+        <div class="tools">
+          <label class="search"><span class="sr-only">Search cards</span>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input id="search" type="search" placeholder="Search name, ID, department…" autocomplete="off">
+          </label>
+        </div>
+      </div>
+      <div class="scroll">
+        <table>
+          <thead><tr>
+            <th><span class="sr-only">Card image</span></th><th>Student</th><th>Student ID</th><th>Department</th>
+            <th>Semester</th><th>Session</th><th>Expiry</th><th>QR code</th><th>Added</th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <div class="empty" id="empty">
+          <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M14 10h4M14 14h4M6 16h6"/></svg>
+          <strong>No cards yet</strong>
+          <span class="muted">Upload card photos above. Their details will appear here.</span>
+        </div>
+        <div class="no-match muted" id="no-match" hidden>No cards match your search.</div>
+      </div>
+    </section>
+
+    <footer>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex:none;margin-top:1px"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/></svg>
+      <span>Text is read automatically and can contain mistakes. Click a row to compare it with the card. The Excel sheet contains student data: keep it private.</span>
+    </footer>
   </main>
 
-  <dialog id="viewer"><img id="viewer-img" alt="Card with detected fields"></dialog>
+  <dialog id="viewer" aria-labelledby="dlg-name">
+    <div class="dlg">
+      <div class="dlg-img" id="dlg-img"></div>
+      <div class="dlg-body">
+        <div class="dlg-top"><h3 id="dlg-name"></h3>
+          <button class="x" id="dlg-close" type="button" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        </div>
+        <dl id="dlg-fields"></dl>
+      </div>
+    </div>
+  </dialog>
 
   <script>
-    const COLS = ['name', 'student_id', 'department', 'semester', 'session', 'expiry', 'qr_code', 'image', 'processed_at'];
-    const tbody = document.getElementById('rows');
-    const input = document.getElementById('files');
-    const drop = document.getElementById('drop');
-    const statusEl = document.getElementById('status');
-    const errorsEl = document.getElementById('errors');
-    const bar = document.getElementById('bar');
-    const viewer = document.getElementById('viewer');
-    let busy = false, count = 0;
+    const $ = id => document.getElementById(id);
+    const tbody = $('rows'), input = $('files'), drop = $('drop'), search = $('search'), viewer = $('viewer');
+    const all = [];            // {row, preview, tr}
+    let busy = false;
 
-    function refreshCount() {
-      document.getElementById('count').textContent = count + (count === 1 ? ' card' : ' cards');
-      document.getElementById('empty').hidden = count > 0;
-      document.getElementById('download').setAttribute('aria-disabled', count === 0);
+    // ---- formatting helpers -------------------------------------------------
+    const MONTHS = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+    function parseExpiry(text) {
+      const t = (text || '').trim();
+      let m = t.match(/^(\d{1,2})[\s\-\/.]+(\d{1,2})[\s\-\/.]+(\d{2,4})$/);
+      if (m) { const y = +m[3] < 100 ? 2000 + +m[3] : +m[3]; return new Date(y, +m[2] - 1, +m[1], 23, 59); }
+      m = t.match(/^(\d{1,2})\s*([A-Za-z]{3,9})\.?\s*(\d{4})$/);
+      if (m && MONTHS[m[2].slice(0, 3).toLowerCase()] !== undefined) return new Date(+m[3], MONTHS[m[2].slice(0, 3).toLowerCase()], +m[1], 23, 59);
+      m = t.match(/^([A-Za-z]{3,9})\.?\s*(\d{4})$/);
+      if (m && MONTHS[m[1].slice(0, 3).toLowerCase()] !== undefined) return new Date(+m[2], MONTHS[m[1].slice(0, 3).toLowerCase()] + 1, 0, 23, 59);
+      return null;
+    }
+    function expiryStatus(text) {
+      const d = parseExpiry(text);
+      if (!d || isNaN(d)) return { cls: 'none', label: text ? 'Unclear date' : 'Not read' };
+      const days = (d - new Date()) / 864e5;
+      if (days < 0) return { cls: 'bad', label: 'Expired' };
+      if (days < 60) return { cls: 'warn', label: 'Expires soon' };
+      return { cls: 'ok', label: 'Valid' };
+    }
+    function qrStatus(row) {
+      if (!row.qr_code) return { cls: 'warn', label: 'Not read' };
+      const sid = (row.qr_code.match(/[?&]sid=([^&]+)/) || [])[1];
+      if (sid && decodeURIComponent(sid) === row.student_id) return { cls: 'ok', label: 'Verified' };
+      return { cls: 'none', label: 'Read' };
+    }
+    function added(ts) {
+      if (!ts) return '';
+      const d = new Date(ts.replace(' ', 'T'));
+      if (isNaN(d)) return ts;
+      const sameDay = d.toDateString() === new Date().toDateString();
+      return sameDay ? 'Today ' + d.toTimeString().slice(0, 5) : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+    }
+    function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+    function tag(s) { return el('span', 'tag ' + s.cls, s.label); }
+    function textCell(label, value, cls) {
+      const td = el('td', cls); td.dataset.label = label;
+      if (value) td.append(el('span', '', value)); else td.append(el('span', 'blank', '—'));
+      return td;
+    }
+
+    // ---- table ----------------------------------------------------------------
+    function buildRow(item, isNew) {
+      const { row, preview } = item;
+      const tr = el('tr', isNew ? 'new' : '');
+      tr.tabIndex = 0;
+      tr.setAttribute('aria-label', 'Open details for ' + (row.name || row.image));
+
+      const tdThumb = el('td', 'c-thumb');
+      if (preview) { const img = el('img', 'thumb'); img.src = 'data:image/jpeg;base64,' + preview; img.alt = ''; tdThumb.append(img); }
+      else tdThumb.innerHTML = '<span class="thumb placeholder" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/></svg></span>';
+
+      const tdWho = el('td', 'c-who who');
+      tdWho.append(el('strong', row.name ? '' : 'blank', row.name || 'Name not read'), el('span', '', row.image || ''));
+
+      const tdExp = el('td'); tdExp.dataset.label = 'Expiry';
+      const stack = el('div', 'cell-stack');
+      stack.append(el('span', row.expiry ? 'num' : 'blank', row.expiry || '—'), tag(expiryStatus(row.expiry)));
+      tdExp.append(stack);
+
+      const tdQr = el('td'); tdQr.dataset.label = 'QR code'; tdQr.title = row.qr_code || 'QR code could not be read';
+      tdQr.append(tag(qrStatus(row)));
+
+      tr.append(tdThumb, tdWho,
+        textCell('Student ID', row.student_id, 'mono'),
+        textCell('Department', row.department),
+        textCell('Semester', row.semester),
+        textCell('Session', row.session, 'num'),
+        tdExp, tdQr,
+        textCell('Added', added(row.processed_at), 'c-added muted num'));
+
+      const open = () => openDetail(item);
+      tr.addEventListener('click', open);
+      tr.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+      item.tr = tr;
+      item.haystack = [row.name, row.student_id, row.department, row.semester, row.session, row.expiry, row.image].join(' ').toLowerCase();
+      return tr;
     }
 
     function addRow(row, preview, isNew) {
-      const tr = document.createElement('tr');
-      if (isNew) tr.className = 'new';
-      const cardCell = document.createElement('td');
-      if (preview) {
-        const img = document.createElement('img');
-        img.className = 'thumb';
-        img.src = 'data:image/jpeg;base64,' + preview;
-        img.alt = 'Detected fields on ' + row.image;
-        img.addEventListener('click', () => { document.getElementById('viewer-img').src = img.src; viewer.showModal(); });
-        cardCell.append(img);
-      } else cardCell.textContent = '·';
-      tr.append(cardCell);
-      for (const c of COLS) {
-        const td = document.createElement('td');
-        const value = row[c] || '';
-        td.textContent = value || '—';
-        if (!value) td.classList.add('blank');
-        if (c === 'qr_code') { td.classList.add('qr'); td.title = value; }
-        tr.append(td);
-      }
-      tbody.prepend(tr);
-      count++;
-      refreshCount();
+      const item = { row, preview };
+      all.unshift(item);
+      tbody.prepend(buildRow(item, isNew));
+      refresh();
     }
 
-    async function processFiles(files) {
-      files = [...files].filter(f => /\.(jpe?g|png|webp)$/i.test(f.name));
+    function refresh() {
+      const n = all.length;
+      $('count').textContent = n + (n === 1 ? ' card' : ' cards');
+      $('empty').hidden = n > 0;
+      $('download').setAttribute('aria-disabled', n === 0);
+      let valid = 0, expired = 0; const ids = {};
+      for (const { row } of all) {
+        const s = expiryStatus(row.expiry).cls;
+        if (s === 'ok' || s === 'warn') valid++; else if (s === 'bad') expired++;
+        if (row.student_id) ids[row.student_id] = (ids[row.student_id] || 0) + 1;
+      }
+      $('s-total').textContent = n; $('s-valid').textContent = valid; $('s-expired').textContent = expired;
+      $('s-dupes').textContent = Object.values(ids).filter(c => c > 1).length;
+      applySearch();
+    }
+
+    function applySearch() {
+      const q = search.value.trim().toLowerCase();
+      let shown = 0;
+      for (const item of all) { const hit = !q || item.haystack.includes(q); item.tr.hidden = !hit; if (hit) shown++; }
+      $('no-match').hidden = !(all.length && shown === 0);
+    }
+    search.addEventListener('input', applySearch);
+
+    // ---- detail dialog ----------------------------------------------------------
+    function openDetail({ row, preview }) {
+      const box = $('dlg-img');
+      box.replaceChildren();
+      if (preview) { const img = el('img'); img.src = 'data:image/jpeg;base64,' + preview; img.alt = 'Card with the detected fields outlined'; box.append(img); }
+      else box.append(el('div', 'none', 'Card image is shown only for cards uploaded in this session.'));
+      $('dlg-name').textContent = row.name || 'Name not read';
+      const dl = $('dlg-fields'); dl.replaceChildren();
+      const fields = [['Student ID', row.student_id], ['Department', row.department], ['Semester', row.semester], ['Session', row.session], ['Expiry', row.expiry], ['QR code', row.qr_code], ['Image file', row.image], ['Added', row.processed_at]];
+      for (const [k, v] of fields) {
+        const d = el('div'); d.append(el('dt', '', k));
+        const dd = el('dd', v ? '' : 'blank', v || '—');
+        if (k === 'Expiry' && v) { dd.append(' '); dd.append(tag(expiryStatus(v))); }
+        if (k === 'Student ID' && v) dd.classList.add('mono');
+        d.append(dd); dl.append(d);
+      }
+      viewer.showModal();
+    }
+    $('dlg-close').addEventListener('click', () => viewer.close());
+    viewer.addEventListener('click', e => { if (e.target === viewer) viewer.close(); });
+
+    // ---- uploading -------------------------------------------------------------
+    async function processFiles(fileList) {
+      const files = [...fileList].filter(f => /\.(jpe?g|png|webp)$/i.test(f.name));
       if (!files.length || busy) return;
-      busy = true;
-      input.disabled = true;
-      errorsEl.replaceChildren();
-      document.getElementById('progress-box').hidden = false;
-      let done = 0, failed = 0;
-      const started = performance.now();
-      for (const file of files) {
-        statusEl.textContent = `Reading ${done + 1} of ${files.length}: ${file.name}`;
-        const body = new FormData();
-        body.append('image', file);
+      busy = true; input.disabled = true; drop.classList.add('busy');
+      const queue = $('queue'); queue.replaceChildren();
+      const items = files.map(f => {
+        const li = el('li'); li.append(el('span', 'dot'), el('span', 'fname', f.name), el('span', 'st', 'Waiting'));
+        li.title = f.name; queue.append(li); return li;
+      });
+      $('batch').hidden = false;
+      let done = 0, failed = 0; const t0 = performance.now();
+      const setProgress = () => {
+        const pct = Math.round(100 * done / files.length);
+        $('bar').style.width = pct + '%'; $('bar-wrap').setAttribute('aria-valuenow', pct);
+        const secs = (performance.now() - t0) / 1000;
+        $('batch-meta').textContent = done ? `${secs.toFixed(0)} s elapsed · about ${Math.max(0, Math.round(secs / done * (files.length - done)))} s left` : '';
+      };
+      for (let i = 0; i < files.length; i++) {
+        const li = items[i];
+        li.className = 'reading'; li.querySelector('.st').textContent = 'Reading…';
+        li.scrollIntoView({ block: 'nearest' });
+        $('batch-title').textContent = `Reading card ${i + 1} of ${files.length}`;
+        const body = new FormData(); body.append('image', files[i]);
         try {
           const res = await fetch('/api/process', { method: 'POST', body });
           const data = await res.json().catch(() => ({}));
-          if (!res.ok) throw new Error(data.error || `server error ${res.status}`);
+          if (!res.ok || !data.row) throw new Error(data.error || `Server error ${res.status}`);
           addRow(data.row, data.preview, true);
+          li.className = 'done'; li.querySelector('.st').textContent = data.elapsed_seconds ? data.elapsed_seconds.toFixed(1) + ' s' : 'Done';
         } catch (e) {
           failed++;
-          const li = document.createElement('li');
-          li.textContent = `${file.name}: ${e.message}`;
-          errorsEl.append(li);
+          li.className = 'failed'; li.querySelector('.st').textContent = 'Failed';
+          li.title = `${files[i].name}: ${e.message}`;
         }
-        done++;
-        bar.style.width = (100 * done / files.length) + '%';
+        done++; setProgress();
       }
-      const secs = ((performance.now() - started) / 1000).toFixed(1);
-      statusEl.textContent = `Done: ${done - failed} of ${files.length} cards read in ${secs} s and saved to Excel.` + (failed ? ` ${failed} failed (see below).` : '');
-      busy = false;
-      input.disabled = false;
-      input.value = '';
+      const ok = done - failed;
+      $('batch-title').textContent = failed
+        ? `${ok} of ${files.length} cards saved · ${failed} failed (hover a red item to see why)`
+        : `All ${files.length} ${files.length === 1 ? 'card' : 'cards'} read and saved to Excel`;
+      $('batch-meta').textContent = `${((performance.now() - t0) / 1000).toFixed(0)} s total`;
+      busy = false; input.disabled = false; input.value = ''; drop.classList.remove('busy');
     }
 
     input.addEventListener('change', () => processFiles(input.files));
-    for (const ev of ['dragenter', 'dragover']) drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('dragging'); });
+    for (const ev of ['dragenter', 'dragover']) drop.addEventListener(ev, e => { e.preventDefault(); if (!busy) drop.classList.add('dragging'); });
     for (const ev of ['dragleave', 'drop']) drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('dragging'); });
     drop.addEventListener('drop', e => processFiles(e.dataTransfer.files));
-    viewer.addEventListener('click', () => viewer.close());
+    // dropping a file anywhere else on the page shouldn't navigate away from it
+    for (const ev of ['dragover', 'drop']) window.addEventListener(ev, e => e.preventDefault());
 
-    fetch('/api/rows').then(r => r.json()).then(d => { for (const row of d.rows) addRow(row, null, false); }).finally(refreshCount);
+    // existing rows from the Excel sheet (oldest first, so the newest ends up on top)
+    fetch('/api/rows').then(r => r.json()).then(d => { for (const row of d.rows) addRow(row, null, false); }).catch(() => {}).finally(refresh);
   </script>
 </body>
 </html>
