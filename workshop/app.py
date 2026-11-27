@@ -241,7 +241,9 @@ def thumbnail(img, width=480):
 
 @app.get("/")
 def index():
-    return render_template("index.html")
+    resp = app.make_response(render_template("index.html"))
+    resp.headers["Cache-Control"] = "no-store"  # always serve the current page, never a stale copy
+    return resp
 
 
 @app.get("/api/rows")
